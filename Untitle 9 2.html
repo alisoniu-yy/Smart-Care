@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+    <meta charset="utf-8">
+    <title></title>
+</head>
+<body>
+    
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Care - Authentic Scanner</title>
+    <!-- Live High-Performance Web Worker Processing Engine -->
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        :root {
+            --primary-teal: #00796b;
+            --dark-teal: #004d40;
+            --purple-action: #6a1b9a;
+            --success-green: #2e7d32;
+            --bg-light: #f5f5f5;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-light);
+            color: #000;
+            font-size: 22px;
+        }
+
+        header {
+            background-color: var(--primary-teal);
+            color: white;
+            text-align: center;
+            padding: 25px;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .container {
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .btn-wrapper {
+            position: relative;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 25px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            background-color: var(--dark-teal);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            text-align: center;
+            display: block;
+        }
+
+        .btn-wrapper input[type="file"] {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .status-box {
+            display: none;
+            background: white;
+            border: 4px solid var(--purple-action);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .spinner {
+            border: 6px solid #f3f3f3;
+            border-top: 6px solid var(--purple-action);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 15px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .med-card {
+            background: white;
+            border: 4px solid var(--primary-teal);
+            border-radius: 20px;
+            padding: 24px;
+            margin-top: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+        }
+
+        .med-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--dark-teal);
+            margin: 0 0 10px 0;
+            word-break: break-word;
+        }
+
+        .med-details {
+            font-size: 18px;
+            color: #444;
+            margin: 0;
+            background: #e0f2f1;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            text-align: left;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #555;
+            margin-top: 40px;
+            font-size: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>Smart Care</header>
+
+    <div class="container">
+        <h2>Prescription Scanner</h2>
+
+        <!-- Capture Trigger Layout -->
+        <div class="btn-wrapper">
+            <button class="btn">📋 SCAN REAL SCRIPT</button>
+            <input type="file" accept="image/*" capture="environment" onchange="processImageScan(this)">
+        </div>
+
+        <!-- Processing Feedback Window -->
+        <div id="status-window" class="status-box">
+            <div class="spinner"></div>
+            <div id="status-text" style="font-weight: bold; font-size: 22px;">Reading characters...</div>
+        </div>
+
+        <!-- Render Target Results -->
+        <div id="output-list">
+            <div class="empty-state">No script active. Tap the button above to take a photo of your medicine bottle text.</div>
+        </div>
+    </div>
+
+    <script>
+        async function processImageScan(input) {
+            if (!input.files || !input.files[0]) return;
+
+            const file = input.files[0];
+            const statusWindow = document.getElementById('status-window');
+            const statusText = document.getElementById('status-text');
+            const outputList = document.getElementById('output-list');
+
+            outputList.innerHTML = '';
+            statusWindow.style.display = 'block';
+            statusText.innerText = "Reading characters (0%)...";
+
+            try {
+                // Read image pixels inside safe browser origin frame memory
+                const result = await Tesseract.recognize(file, 'eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            statusText.innerText = `Reading text characters (${Math.round(m.progress * 100)}%)...`;
+                        }
+                    }
+                });
+
+                statusWindow.style.display = 'none';
+
+                // Break text into clean line arrays
+                const lines = result.data.text.split('\n')
+                    .map(line => line.trim())
+                    .filter(line => line.length > 2);
+
+                if (lines.length === 0) {
+                    outputList.innerHTML = `<div class="empty-state" style="color:red; font-weight:bold;">❌ Scanner Error: No text found. Take a closer photo under direct bright light.</div>`;
+                    return;
+                }
+
+                // Look for the absolute clearest line containing drug information properties
+                let detectedMedicine = lines[0]; // Fallback to first line
+                
+                for (let line of lines) {
+                    let cleanLine = line.toLowerCase();
+                    if (cleanLine.includes('mg') || cleanLine.includes('tab') || cleanLine.includes('capsule') || cleanLine.includes('take')) {
+                        detectedMedicine = line;
+                        break;
+                    }
+                }
+
+                // Print the exact extracted values straight onto the UI layout cards
+                outputList.innerHTML = `
+                    <div class="med-card">
+                        <p style="margin: 0 0 5px 0; font-size: 18px; color: var(--primary-teal); font-weight: bold;">Identified Medication Line:</p>
+                        <div class="med-title">💊 ${detectedMedicine.toUpperCase()}</div>
+                        <p style="margin: 15px 0 5px 0; font-size: 18px; color: #555; font-weight: bold;">Full Text Found on Your Script:</p>
+                        <div class="med-details">${lines.join('\n')}</div>
+                    </div>
+                `;
+
+            } catch (err) {
+                statusWindow.style.display = 'none';
+                outputList.innerHTML = `<div class="empty-state" style="color:red;">Scan engine error: ${err.message}</div>`;
+            }
+
+            input.value = ''; 
+        }
+    </script>
+</body>
+</html>
